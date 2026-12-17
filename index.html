@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Редактор с ударениями</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f3ee;
+    --paper: #fffdf9;
+    --ink: #1c1917;
+    --muted: #78716c;
+    --line: #e7e0d6;
+    --red: #d11414;
+    --accent: #9a3412;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 "Liberation Sans", "Segoe UI", sans-serif;
+  }
+  main {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 2.5rem;
+  }
+  h1 {
+    margin: 0 0 0.35rem;
+    font-size: 1.55rem;
+    font-weight: 650;
+  }
+  .lead {
+    margin: 0 0 1rem;
+    color: var(--muted);
+  }
+  .meter {
+    margin: 0;
+    padding: 0.85rem 1.1rem 0.7rem;
+    border-bottom: 1px solid var(--line);
+    font-size: 1.2rem;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  .meter .soft {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  button {
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 0.4rem 0.75rem;
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover { border-color: #d6d3d1; }
+  .editor {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    overflow: hidden;
+  }
+  .editor:focus-within { border-color: #fdba74; }
+  #text {
+    min-height: min(48vh, 440px);
+    max-height: min(62vh, 560px);
+    overflow-y: auto;
+    margin: 0;
+    padding: 0.95rem 1.1rem 1.1rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: 1.2rem/1.9 "Liberation Serif", "Times New Roman", serif;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    outline: none;
+    caret-color: var(--ink);
+  }
+  #text:empty:before {
+    content: attr(data-placeholder);
+    color: #a8a29e;
+  }
+  .v {
+    color: var(--red);
+    font-size: 1.22em;
+  }
+  .word.unknown {
+    text-decoration: underline dotted var(--muted);
+    text-underline-offset: 0.22em;
+  }
+  .v.alt {
+    text-decoration: underline dotted var(--red);
+    text-underline-offset: 0.12em;
+  }
+  .v.user {
+    text-decoration: underline double var(--red);
+    text-underline-offset: 0.12em;
+  }
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    margin: 0.7rem 0 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  .legend {
+    margin: 1rem 0 0;
+    padding-left: 1.15rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  .legend li { margin: 0.25rem 0; }
+  .legend b { color: var(--red); font-weight: 400; }
+  .source { margin: 0.8rem 0 0; color: var(--muted); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Редактор с ударениями</h1>
+  <p class="lead">Размер показывается над текстом. Красным отмечается только ударная гласная: она чуть крупнее, и над ней стоит знак ударения. Своё ударение — заглавная гласная внутри слова: замОк, зАмок.</p>
+  <div class="toolbar">
+    <button type="button" id="sample">Пример</button>
+    <button type="button" id="clear">Очистить</button>
+  </div>
+  <div class="editor">
+    <p class="meter" id="meter"></p>
+    <div id="text" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Стихотворение" data-placeholder="Начните печатать стихотворение"></div>
+  </div>
+  <p class="status" id="status"></p>
+  <ul class="legend">
+    <li><b>а&#x301;</b> — ударная гласная</li>
+    <li><b style="text-decoration:underline dotted">пунктир под словом</b> — слова нет в словаре</li>
+    <li><b style="text-decoration:underline dotted">пунктир под гласной</b> — ударений несколько, взято то, что ложится в размер</li>
+    <li><b style="text-decoration:underline double">двойная черта</b> — ударение поставили вы</li>
+  </ul>
+  <p class="source">Ударения — словарь <a href="https://en.openrussian.org/dictionary">OpenRussian.org</a>, лицензия CC BY-SA 4.0. Деепричастия и часть редких форм в этой выгрузке отсутствуют: такое слово подчёркивается пунктиром, пока не пометите гласную заглавной.</p>
+</main>
+<script src="dict.js"></script>
+<script>
+(function () {
+  var VOWELS = { а: 1, е: 1, ё: 1, и: 1, о: 1, у: 1, ы: 1, э: 1, ю: 1, я: 1 };
+  var CLITICS = {
+    и: 1, а: 1, не: 1, ни: 1, бы: 1, б: 1, же: 1, ж: 1, ли: 1, ль: 1,
+    в: 1, во: 1, к: 1, ко: 1, с: 1, со: 1, о: 1, об: 1, обо: 1, у: 1,
+    на: 1, за: 1, из: 1, от: 1, до: 1, для: 1, без: 1,
+    при: 1, про: 1, над: 1, под: 1, меж: 1, сквозь: 1
+  };
+  var WORDS = window.STRESS_WORDS;
+  var POS = b64(window.STRESS_POS);
+  var AMB = window.STRESS_AMB;
+  var offs = new Uint32Array(POS.length + 1);
+  var seen = 0;
+  for (var i = 0; i < WORDS.length; i++) {
+    if (WORDS.charCodeAt(i) === 10) offs[++seen] = i + 1;
+  }
+  if (seen !== POS.length) {
+    document.getElementById("status").textContent = "Словарь собрался с ошибкой";
+  }
+
+  function b64(data) {
+    var bin = atob(data);
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function lookup(word) {
+    var lo = 0;
+    var hi = POS.length - 1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      var diff = compare(word, mid);
+      if (diff === 0) {
+        var mark = POS[mid];
+        return mark === 255 ? AMB[word] : [mark];
+      }
+      if (diff > 0) lo = mid + 1;
+      else hi = mid - 1;
+    }
+    return null;
+  }
+
+  function compare(word, index) {
+    var start = offs[index];
+    var len = offs[index + 1] - start - 1;
+    var n = len < word.length ? len : word.length;
+    for (var k = 0; k < n; k++) {
+      var diff = WORDS.charCodeAt(start + k) - word.charCodeAt(k);
+      if (diff) return diff > 0 ? -1 : 1;
+    }
+    return word.length - len;
+  }
+
+  function userStress(word) {
+    var hasLower = false;
+    var marked = -1;
+    var vowel = 0;
+    for (var i = 0; i < word.length; i++) {
+      var low = word[i].toLowerCase();
+      if (!VOWELS[low] && (low < "а" || low > "я") && low !== "ё") continue;
+      if (word[i] === low) hasLower = true;
+      if (VOWELS[low]) {
+        if (word[i] !== low && i > 0) marked = vowel;
+        vowel++;
+      }
+    }
+    return hasLower ? marked : -1;
+  }
+
+  function vowelCount(word) {
+    var count = 0;
+    for (var i = 0; i < word.length; i++) if (VOWELS[word[i].toLowerCase()]) count++;
+    return count;
+  }
+
+  function analyze(word) {
+    var vowels = vowelCount(word);
+    var manual = userStress(word);
+    if (manual >= 0) return { raw: word, type: "user", options: [manual], vowels: vowels, unknown: false };
+    var key = word.toLowerCase();
+    if (CLITICS[key]) return { raw: word, type: "clitic", options: [], vowels: vowels, unknown: false };
+    var found = lookup(key);
+    if (found) return { raw: word, type: found.length > 1 ? "alt" : "dict", options: found, vowels: vowels, unknown: false };
+    var yo = -1;
+    var seen = 0;
+    for (var i = 0; i < key.length; i++) {
+      if (!VOWELS[key[i]]) continue;
+      if (key[i] === "ё" && yo < 0) yo = seen;
+      seen++;
+    }
+    if (yo >= 0) return { raw: word, type: "dict", options: [yo], vowels: vowels, unknown: true };
+    if (vowels === 1) return { raw: word, type: "dict", options: [0], vowels: 1, unknown: true };
+    var all = [];
+    for (var v = 0; v < vowels; v++) all.push(v);
+    return { raw: word, type: vowels ? "unknown" : "none", options: all, vowels: vowels, unknown: vowels > 0 };
+  }
+
+  function unitsOf(raw) {
+    if (userStress(raw) >= 0 || lookup(raw.toLowerCase()) || raw.indexOf("-") < 0) return [analyze(raw)];
+    return raw.split("-").map(analyze);
+  }
+
+  var METERS = [
+    { name: "ямб", size: 2, strong: 1 },
+    { name: "хорей", size: 2, strong: 0 },
+    { name: "дактиль", size: 3, strong: 0 },
+    { name: "амфибрахий", size: 3, strong: 1 },
+    { name: "анапест", size: 3, strong: 2 }
+  ];
+  var FEET = ["", "одностопный", "двухстопный", "трёхстопный", "четырёхстопный", "пятистопный", "шестистопный", "семистопный", "восьмистопный", "девятистопный", "десятистопный"];
+
+  function isStrong(index, meter) {
+    return index % meter.size === meter.strong;
+  }
+
+  function footCount(count, meter) {
+    var feet = 0;
+    for (var i = 0; i < count; i++) if (isStrong(i, meter)) feet++;
+    return feet;
+  }
+
+  function feetName(n) {
+    return n > 0 && n < FEET.length ? FEET[n] : n + "-стопный";
+  }
+
+  function optionsFor(word, start, meter) {
+    if (!word.vowels || word.type === "clitic") return [-1];
+    var opts = word.options;
+    if (opts.length > 1) {
+      var strong = [];
+      for (var i = 0; i < opts.length; i++) {
+        if (isStrong(start + opts[i], meter)) strong.push(opts[i]);
+      }
+      if (strong.length) opts = strong;
+      else if (opts.length > 4) opts = opts.slice(0, 4);
+    }
+    return opts.length ? opts : [-1];
+  }
+
+  function scoreLine(words, choices, meter) {
+    var score = 0;
+    var at = 0;
+    var stresses = [];
+    for (var w = 0; w < words.length; w++) {
+      var choice = choices[w];
+      for (var v = 0; v < words[w].vowels; v++) {
+        var stressed = v === choice;
+        var strong = isStrong(at, meter);
+        if (words[w].vowels === 1) score += 1;
+        else if (stressed && strong) score += 4;
+        else if (stressed) score -= words[w].vowels >= 3 ? 5 : 1.2;
+        else score += 1;
+        if (stressed) stresses.push(at);
+        at++;
+      }
+    }
+    return { score: score, syllables: at, feet: footCount(at, meter), stresses: stresses };
+  }
+
+  function assign(words, meter) {
+    var starts = [];
+    var at = 0;
+    var lists = [];
+    var product = 1;
+    for (var i = 0; i < words.length; i++) {
+      starts.push(at);
+      var opts = optionsFor(words[i], at, meter);
+      lists.push(opts);
+      product *= opts.length;
+      at += words[i].vowels;
+    }
+    if (!at) return null;
+    var best = null;
+    function keep(choices) {
+      var got = scoreLine(words, choices, meter);
+      if (!best || got.score > best.score) best = { score: got.score, syllables: got.syllables, feet: got.feet, stresses: got.stresses, choices: choices.slice() };
+    }
+    if (product > 8000) {
+      var greedy = [];
+      for (var g = 0; g < lists.length; g++) greedy.push(lists[g][0]);
+      keep(greedy);
+      return best;
+    }
+    function rec(i, choices) {
+      if (i === words.length) return keep(choices);
+      var opts = lists[i];
+      for (var k = 0; k < opts.length; k++) {
+        choices.push(opts[k]);
+        rec(i + 1, choices);
+        choices.pop();
+      }
+    }
+    rec(0, []);
+    return best;
+  }
+
+  function parseLine(line) {
+    var words = [];
+    var re = /[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*/g;
+    var match;
+    while ((match = re.exec(line))) {
+      words.push({ raw: match[0], start: match.index, end: match.index + match[0].length, units: unitsOf(match[0]) });
+    }
+    return words;
+  }
+
+  function flatUnits(words) {
+    var units = [];
+    for (var i = 0; i < words.length; i++) {
+      for (var u = 0; u < words[i].units.length; u++) units.push(words[i].units[u]);
+    }
+    return units;
+  }
+
+  function lineFit(units) {
+    var best = null;
+    var second = -999;
+    for (var i = 0; i < METERS.length; i++) {
+      var fit = assign(units, METERS[i]);
+      if (!fit || !fit.syllables) continue;
+      var avg = fit.score / fit.syllables;
+      if (!best || avg > best.avg) {
+        second = best ? best.avg : second;
+        best = { meter: METERS[i], avg: avg, feet: fit.feet, syllables: fit.syllables };
+      } else if (avg > second) second = avg;
+    }
+    if (!best) return null;
+    best.margin = best.avg - second;
+    return best;
+  }
+
+  function dolnik(lines) {
+    var poemStresses = 0;
+    var poemLines = 0;
+    for (var i = 0; i < lines.length; i++) {
+      var units = flatUnits(lines[i]);
+      var stresses = [];
+      var cursor = 0;
+      var ok = true;
+      for (var u = 0; u < units.length; u++) {
+        var word = units[u];
+        var choice = -1;
+        if (word.type === "user" || word.type === "dict" || word.type === "alt") choice = word.options[0];
+        else if (word.vowels) choice = word.vowels - 1;
+        for (var v = 0; v < word.vowels; v++) {
+          if (v === choice) {
+            if (stresses.length) {
+              var gap = cursor - stresses[stresses.length - 1] - 1;
+              if (gap < 1 || gap > 2) ok = false;
+            }
+            stresses.push(cursor);
+          }
+          cursor++;
+        }
+      }
+      if (cursor && stresses.length) {
+        poemLines++;
+        if (ok && stresses.length >= 2) poemStresses += stresses.length;
+        else if (!ok) return false;
+      }
+    }
+    return poemLines >= 2 && poemStresses >= 4;
+  }
+
+  function detectMeter(lines) {
+    var totalSyl = 0;
+    var longLines = 0;
+    lines.forEach(function (words) {
+      var syl = 0;
+      flatUnits(words).forEach(function (word) { syl += word.vowels; });
+      totalSyl += syl;
+      if (syl >= 5) longLines++;
+    });
+    if (!totalSyl) return null;
+    var votes = {};
+    var voted = 0;
+    lines.forEach(function (words) {
+      var units = flatUnits(words);
+      var syl = 0;
+      units.forEach(function (word) { syl += word.vowels; });
+      if ((longLines && syl < 5) || syl < 2) return;
+      var fit = lineFit(units);
+      if (!fit || fit.avg < 1.7 || fit.margin < 0.2) return;
+      var bucket = votes[fit.meter.name];
+      if (!bucket) bucket = votes[fit.meter.name] = { meter: fit.meter, lines: 0, syl: 0, feet: {} };
+      bucket.lines++;
+      bucket.syl += fit.syllables;
+      bucket.feet[fit.feet] = (bucket.feet[fit.feet] || 0) + fit.syllables;
+      voted++;
+    });
+    var pool = longLines || voted;
+    var winner = null;
+    var runner = 0;
+    for (var name in votes) {
+      if (!winner || votes[name].syl > winner.syl) {
+        runner = winner ? winner.lines : runner;
+        winner = votes[name];
+      } else if (votes[name].lines > runner) runner = votes[name].lines;
+    }
+    if (winner && pool && winner.lines / pool >= 0.75 && winner.lines > runner) {
+      var foot = 0;
+      var weight = 0;
+      for (var key in winner.feet) {
+        if (winner.feet[key] > weight) {
+          weight = winner.feet[key];
+          foot = Number(key);
+        }
+      }
+      var title = (foot ? feetName(foot) + " " : "") + winner.meter.name;
+      var solid = winner.lines >= 3 && winner.syl >= 24 && winner.lines / pool >= 0.85;
+      return { title: title, note: solid ? "уверенно" : "скорее всего", meter: winner.meter };
+    }
+    if (dolnik(lines)) return { title: "Похоже на дольник", note: "", meter: null };
+    return { title: "Похоже на акцентный стих или верлибр", note: "", meter: null };
+  }
+
+  function choicesFor(units, meter) {
+    var fit = meter ? assign(units, meter) : null;
+    if (fit) return fit.choices;
+    return units.map(function (word) {
+      if (!word.vowels || word.type === "clitic") return -1;
+      if (word.type === "user" || word.type === "dict" || word.type === "alt") return word.options[0];
+      return word.vowels - 1;
+    });
+  }
+
+  function esc(text) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function paintUnit(word, choice) {
+    var html = "<span class=\"word" + (word.unknown ? " unknown" : "") + "\">";
+    var vowel = 0;
+    for (var i = 0; i < word.raw.length; i++) {
+      var ch = word.raw[i];
+      if (!VOWELS[ch.toLowerCase()]) {
+        html += esc(ch);
+        continue;
+      }
+      if (vowel === choice) {
+        var cls = "v";
+        if (word.type === "user") cls += " user";
+        else if (word.unknown || word.type === "alt") cls += " alt";
+        html += "<span class=\"" + cls + "\">" + esc(ch) + "&#x301;</span>";
+      } else html += esc(ch);
+      vowel++;
+    }
+    return html + "</span>";
+  }
+
+  function paintToken(token, choices, from) {
+    var html = "";
+    for (var i = 0; i < token.units.length; i++) {
+      if (i) html += "-";
+      html += paintUnit(token.units[i], choices[from + i]);
+    }
+    return html;
+  }
+
+  var text = document.getElementById("text");
+  var meterBox = document.getElementById("meter");
+  var status = document.getElementById("status");
+  var rendering = false;
+
+  function plain(root) {
+    var parts = [];
+    function walk(node, isRoot) {
+      if (node.nodeType === 3) {
+        parts.push(node.nodeValue.replace(/\u0301/g, ""));
+        return;
+      }
+      if (node.nodeName === "BR") {
+        parts.push("\n");
+        return;
+      }
+      var block = !isRoot && (node.nodeName === "DIV" || node.nodeName === "P");
+      if (block && parts.length && parts[parts.length - 1] !== "\n") parts.push("\n");
+      for (var i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i], false);
+    }
+    walk(root, true);
+    return parts.join("").replace(/\u00a0/g, " ");
+  }
+
+  function caretOffset(root) {
+    var sel = window.getSelection();
+    if (!sel.rangeCount || !root.contains(sel.anchorNode)) return null;
+    var range = sel.getRangeAt(0);
+    var pre = range.cloneRange();
+    pre.selectNodeContents(root);
+    pre.setEnd(range.endContainer, range.endOffset);
+    var holder = document.createElement("div");
+    holder.appendChild(pre.cloneContents());
+    return plain(holder).length;
+  }
+
+  function setCaret(root, offset) {
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    var node;
+    var last = null;
+    var remain = offset;
+    while ((node = walker.nextNode())) {
+      last = node;
+      var raw = node.textContent;
+      for (var i = 0; i < raw.length; i++) {
+        if (raw.charCodeAt(i) === 0x301) continue;
+        if (remain === 0) return place(node, i);
+        remain--;
+      }
+      if (remain === 0) return place(node, raw.length);
+    }
+    if (last) place(last, last.textContent.length);
+  }
+
+  function place(node, index) {
+    var range = document.createRange();
+    range.setStart(node, index);
+    range.collapse(true);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function showMeter(info) {
+    if (!info) {
+      meterBox.innerHTML = "<span class=\"soft\">Размер появится здесь</span>";
+      return;
+    }
+    meterBox.innerHTML = esc(info.title) + (info.note ? " <span class=\"soft\">— " + esc(info.note) + "</span>" : "");
+  }
+
+  function render(keepCaret) {
+    if (rendering) return;
+    rendering = true;
+    var caret = keepCaret ? caretOffset(text) : null;
+    var scroll = text.scrollTop;
+    var value = plain(text);
+    var lines = value.split("\n");
+    var parsed = lines.map(parseLine);
+    var info = detectMeter(parsed);
+    var meter = info && info.meter;
+    var html = "";
+    var unknown = 0;
+    for (var i = 0; i < lines.length; i++) {
+      if (i) html += "\n";
+      var line = lines[i];
+      var words = parsed[i];
+      var choices = choicesFor(flatUnits(words), meter);
+      var cursor = 0;
+      var last = 0;
+      for (var w = 0; w < words.length; w++) {
+        html += esc(line.slice(last, words[w].start));
+        html += paintToken(words[w], choices, cursor);
+        words[w].units.forEach(function (unit) { if (unit.unknown) unknown++; });
+        cursor += words[w].units.length;
+        last = words[w].end;
+      }
+      html += esc(line.slice(last));
+    }
+    text.innerHTML = html;
+    showMeter(value.trim() ? info : null);
+    if (caret != null) setCaret(text, Math.min(caret, value.length));
+    text.scrollTop = scroll;
+    var heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + " МБ кучи JavaScript" : "куча JavaScript недоступна";
+    status.textContent = "Словарь: " + POS.length.toLocaleString("ru-RU") + " форм. Сейчас в памяти страницы: " + heap + ". Нет в словаре: " + (value.trim() ? unknown : 0) + ".";
+    rendering = false;
+  }
+
+  function modelSelection() {
+    var sel = window.getSelection();
+    if (!sel.rangeCount || !text.contains(sel.anchorNode)) return null;
+    function at(container, offset) {
+      var pre = document.createRange();
+      pre.selectNodeContents(text);
+      pre.setEnd(container, offset);
+      var holder = document.createElement("div");
+      holder.appendChild(pre.cloneContents());
+      return plain(holder).length;
+    }
+    var range = sel.getRangeAt(0);
+    var a = at(range.startContainer, range.startOffset);
+    var b = at(range.endContainer, range.endOffset);
+    return a <= b ? { start: a, end: b } : { start: b, end: a };
+  }
+
+  function isWordChar(ch) {
+    if (!ch) return false;
+    var c = ch.toLowerCase();
+    if (c >= "a" && c <= "z") return true;
+    if (c >= "0" && c <= "9") return true;
+    if (c === "ё" || c === "-" || c === "'") return true;
+    return c >= "а" && c <= "я";
+  }
+
+  function editRange(value, caret, key, wholeWord) {
+    if (key === "Delete") {
+      return caret >= value.length ? null : [caret, caret + 1];
+    }
+    if (caret === 0 && !wholeWord) return null;
+    if (!wholeWord) return [caret - 1, caret];
+    if (caret > 0 && isWordChar(value.charAt(caret - 1))) {
+      var start = caret;
+      var end = caret;
+      while (start > 0 && isWordChar(value.charAt(start - 1))) start--;
+      while (end < value.length && isWordChar(value.charAt(end))) end++;
+      return [start, end];
+    }
+    var from = caret;
+    while (from > 0 && !isWordChar(value.charAt(from - 1))) from--;
+    while (from > 0 && isWordChar(value.charAt(from - 1))) from--;
+    return from === caret ? null : [from, caret];
+  }
+
+  function applyEdit(value, start, end) {
+    text.textContent = value.slice(0, start) + value.slice(end);
+    render(false);
+    setCaret(text, start);
+  }
+
+  text.addEventListener("keydown", function (event) {
+    if (event.isComposing || text.dataset.composing === "1") return;
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      document.execCommand("insertText", false, "\n");
+      return;
+    }
+    if (event.altKey || (event.key !== "Backspace" && event.key !== "Delete")) return;
+    var sel = modelSelection();
+    if (!sel) return;
+    var value = plain(text);
+    if (sel.start !== sel.end) {
+      event.preventDefault();
+      applyEdit(value, sel.start, sel.end);
+      return;
+    }
+    var wholeWord = event.key === "Backspace" && (event.ctrlKey || event.metaKey);
+    var span = editRange(value, sel.start, event.key, wholeWord);
+    if (!span) return;
+    event.preventDefault();
+    applyEdit(value, span[0], span[1]);
+  });
+  function promoteAccents(chunk) {
+    var out = "";
+    for (var i = 0; i < chunk.length; i++) {
+      var low = chunk[i].toLowerCase();
+      if (VOWELS[low] && chunk.charCodeAt(i + 1) === 0x301) {
+        out += chunk[i].toUpperCase();
+        i++;
+      } else out += chunk[i];
+    }
+    return out;
+  }
+
+  text.addEventListener("paste", function (event) {
+    event.preventDefault();
+    var chunk = (event.clipboardData || window.clipboardData).getData("text");
+    document.execCommand("insertText", false, promoteAccents(chunk));
+  });
+  text.addEventListener("input", function () {
+    if (text.dataset.composing === "1") return;
+    render(true);
+  });
+  text.addEventListener("compositionstart", function () { text.dataset.composing = "1"; });
+  text.addEventListener("compositionend", function () {
+    text.dataset.composing = "0";
+    render(true);
+  });
+  document.getElementById("clear").addEventListener("click", function () {
+    text.textContent = "";
+    render(false);
+    text.focus();
+  });
+  document.getElementById("sample").addEventListener("click", function () {
+    text.textContent = "Мороз и солнце; день чудесный!\nЕщё ты дремлешь, друг прелестный —\nПора, красавица, проснись:\nОткрой сомкнуты негой взоры\nНа столЕ лежал замОк, а не зАмок.";
+    render(false);
+    text.focus();
+  });
+  render(false);
+})();
+</script>
+</body>
+</html>
