@@ -185,7 +185,7 @@
 <body>
 <main>
   <h1>Стихоплет</h1>
-  <p class="lead">Размер показывается над текстом. Красным отмечается ударная гласная, синим — безударная. Над строкой схема слогов: палочка — ударный, тире — безударный. Своё ударение — заглавная гласная внутри слова: замОк, зАмок.</p>
+  <p class="lead">Размер показывается над текстом. Красным отмечается ударная гласная, синим — безударная. Над строкой схема слогов: палочка — ударный, тире — безударный. Своё ударение — заглавная гласная внутри слова: замОк, зАмок. Чтобы отметить первую гласную строки, поставьте пробел в начале строки и напишите гласную заглавной: « Али».</p>
   <div class="toolbar">
     <button type="button" id="sample">Пример</button>
     <button type="button" id="clear">Очистить</button>
@@ -201,6 +201,7 @@
     <li><b style="text-decoration:underline dotted">пунктир под словом</b> — слова нет в словаре</li>
     <li><b style="text-decoration:underline dotted">пунктир под гласной</b> — ударений несколько, взято то, что ложится в размер</li>
     <li><b style="text-decoration:underline double">двойная черта</b> — ударение поставили вы</li>
+    <li>Первая гласная строки ударная, если после перевода строки стоит пробел и эта гласная заглавная: « Али есть то место, али его нет». Без пробела заглавная в начале строки ударением не считается</li>
   </ul>
   <p class="source">Ударения — <a href="https://en.openrussian.org/dictionary">OpenRussian.org</a>, лицензия CC BY-SA 4.0, и полные формы словаря Зализняка из проекта <a href="https://github.com/jurta/nlp-rus-zaliz">nlp-rus-zaliz</a>. Новые и просторечные слова по-прежнему подчёркиваются пунктиром, пока не пометите гласную заглавной.</p>
 </main>
@@ -260,7 +261,7 @@
     return word.length - len;
   }
 
-  function userStress(word) {
+  function userStress(word, allowInitial) {
     var hasLower = false;
     var marked = -1;
     var vowel = 0;
@@ -269,11 +270,12 @@
       if (!VOWELS[low] && (low < "а" || low > "я") && low !== "ё") continue;
       if (word[i] === low) hasLower = true;
       if (VOWELS[low]) {
-        if (word[i] !== low && i > 0) marked = vowel;
+        if (word[i] !== low && (i > 0 || allowInitial)) marked = vowel;
         vowel++;
       }
     }
-    return hasLower ? marked : -1;
+    if (!hasLower) return allowInitial && word.length === 1 && marked === 0 ? 0 : -1;
+    return marked;
   }
 
   function vowelCount(word) {
@@ -282,9 +284,9 @@
     return count;
   }
 
-  function analyze(word) {
+  function analyze(word, allowInitial) {
     var vowels = vowelCount(word);
-    var manual = userStress(word);
+    var manual = userStress(word, allowInitial);
     if (manual >= 0) return { raw: word, type: "user", options: [manual], vowels: vowels, unknown: false };
     var key = word.toLowerCase();
     if (CLITICS[key]) return { raw: word, type: "clitic", options: [], vowels: vowels, unknown: false };
@@ -304,9 +306,11 @@
     return { raw: word, type: vowels ? "unknown" : "none", options: all, vowels: vowels, unknown: vowels > 0 };
   }
 
-  function unitsOf(raw) {
-    if (userStress(raw) >= 0 || lookup(raw.toLowerCase()) || raw.indexOf("-") < 0) return [analyze(raw)];
-    return raw.split("-").map(analyze);
+  function unitsOf(raw, allowInitial) {
+    if (userStress(raw, allowInitial) >= 0 || lookup(raw.toLowerCase()) || raw.indexOf("-") < 0) return [analyze(raw, allowInitial)];
+    return raw.split("-").map(function (part, index) {
+      return analyze(part, allowInitial && index === 0);
+    });
   }
 
   var METERS = [
@@ -405,10 +409,16 @@
 
   function parseLine(line) {
     var words = [];
+    var allowInitial = line.charAt(0) === " ";
     var re = /[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*/g;
     var match;
     while ((match = re.exec(line))) {
-      words.push({ raw: match[0], start: match.index, end: match.index + match[0].length, units: unitsOf(match[0]) });
+      words.push({
+        raw: match[0],
+        start: match.index,
+        end: match.index + match[0].length,
+        units: unitsOf(match[0], allowInitial && words.length === 0)
+      });
     }
     return words;
   }
