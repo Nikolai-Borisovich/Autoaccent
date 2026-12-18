@@ -558,7 +558,7 @@
   function plain(root) {
     var parts = [];
     function walk(node, isRoot) {
-      if (node.nodeType === 1 && node.classList && node.classList.contains("scheme")) return;
+      if (node.nodeType === 1 && node.classList && (node.classList.contains("scheme") || node.classList.contains("mark"))) return;
       if (node.nodeType === 3) {
         parts.push(node.nodeValue.replace(/\u0301/g, "").replace(/\u200b/g, ""));
         return;
@@ -593,8 +593,17 @@
     var node;
     var last = null;
     var remain = offset;
+    var seenRow = null;
     while ((node = walker.nextNode())) {
       if (node.parentElement && node.parentElement.closest(".scheme")) continue;
+      var row = node.parentElement && node.parentElement.closest(".row");
+      if (row && row !== seenRow) {
+        if (seenRow) {
+          if (remain === 0) return place(last || node, (last || node).textContent.length);
+          remain--;
+        }
+        seenRow = row;
+      }
       last = node;
       var raw = node.textContent;
       for (var i = 0; i < raw.length; i++) {
