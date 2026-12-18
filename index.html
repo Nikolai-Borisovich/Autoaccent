@@ -124,13 +124,13 @@
     background: var(--blue);
   }
   .mark.slack::after {
-    width: 0.34rem;
-    height: 0.34rem;
-    border-radius: 50%;
+    width: 0.72rem;
+    height: 0.14rem;
+    border-radius: 999px;
   }
   .mark.stress::after {
-    width: 0.78rem;
-    height: 0.16rem;
+    width: 0.14rem;
+    height: 0.72rem;
     border-radius: 999px;
     background: var(--red);
   }
@@ -169,7 +169,7 @@
 <body>
 <main>
   <h1>Редактор с ударениями</h1>
-  <p class="lead">Размер показывается над текстом. Красным отмечается ударная гласная, синим — безударная. Над строкой схема слогов: черта — ударный, точка — безударный. Своё ударение — заглавная гласная внутри слова: замОк, зАмок.</p>
+  <p class="lead">Размер показывается над текстом. Красным отмечается ударная гласная, синим — безударная. Над строкой схема слогов: палочка — ударный, тире — безударный. Своё ударение — заглавная гласная внутри слова: замОк, зАмок.</p>
   <div class="toolbar">
     <button type="button" id="sample">Пример</button>
     <button type="button" id="clear">Очистить</button>
@@ -181,12 +181,12 @@
   <p class="status" id="status"></p>
   <ul class="legend">
     <li><b>а&#x301;</b> — ударная гласная, <b style="color:#1d4ed8">а</b> — безударная</li>
-    <li><b>—</b> над строкой — ударный слог, <b style="color:#1d4ed8">·</b> — безударный</li>
+    <li><b style="color:#d11414">|</b> над строкой — ударный слог, <b style="color:#1d4ed8">—</b> — безударный</li>
     <li><b style="text-decoration:underline dotted">пунктир под словом</b> — слова нет в словаре</li>
     <li><b style="text-decoration:underline dotted">пунктир под гласной</b> — ударений несколько, взято то, что ложится в размер</li>
     <li><b style="text-decoration:underline double">двойная черта</b> — ударение поставили вы</li>
   </ul>
-  <p class="source">Ударения — словарь <a href="https://en.openrussian.org/dictionary">OpenRussian.org</a>, лицензия CC BY-SA 4.0. Деепричастия и часть редких форм в этой выгрузке отсутствуют: такое слово подчёркивается пунктиром, пока не пометите гласную заглавной.</p>
+  <p class="source">Ударения — <a href="https://en.openrussian.org/dictionary">OpenRussian.org</a>, лицензия CC BY-SA 4.0, и полные формы словаря Зализняка из проекта <a href="https://github.com/jurta/nlp-rus-zaliz">nlp-rus-zaliz</a>. Новые и просторечные слова по-прежнему подчёркиваются пунктиром, пока не пометите гласную заглавной.</p>
 </main>
 <script src="dict.js"></script>
 <script>
@@ -653,7 +653,7 @@
           var choice = choices[cursor + u];
           for (var v = 0; v < unit.vowels; v++) {
             var stress = v === choice;
-            marks += "<span class=\"mark " + (stress ? "stress" : "slack") + "\">" + (stress ? "—" : "·") + "</span>";
+            marks += "<span class=\"mark " + (stress ? "stress" : "slack") + "\">" + (stress ? "|" : "—") + "</span>";
           }
         }
         if (marks) {
