@@ -13,6 +13,7 @@
     --muted: #78716c;
     --line: #e7e0d6;
     --red: #d11414;
+    --blue: #1d4ed8;
     --accent: #9a3412;
   }
   * { box-sizing: border-box; }
@@ -96,6 +97,26 @@
     color: var(--red);
     font-size: 1.22em;
   }
+  .u { color: var(--blue); }
+  .scheme {
+    display: block;
+    margin: 0.55rem 0 0.02rem;
+    color: var(--muted);
+    font-size: 0.95rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    user-select: none;
+    pointer-events: none;
+  }
+  .row:first-child .scheme { margin-top: 0; }
+  .mark {
+    display: inline-block;
+    min-width: 0.72em;
+    text-align: center;
+  }
+  .mark.stress { color: var(--red); }
+  .mark.slack { color: var(--blue); }
+  .gap { display: inline-block; width: 0.7em; }
   .word.unknown {
     text-decoration: underline dotted var(--muted);
     text-underline-offset: 0.22em;
@@ -130,7 +151,7 @@
 <body>
 <main>
   <h1>Редактор с ударениями</h1>
-  <p class="lead">Размер показывается над текстом. Красным отмечается только ударная гласная: она чуть крупнее, и над ней стоит знак ударения. Своё ударение — заглавная гласная внутри слова: замОк, зАмок.</p>
+  <p class="lead">Размер показывается над текстом. Красным отмечается ударная гласная, синим — безударная. Над строкой схема слогов: черта — ударный, точка — безударный. Своё ударение — заглавная гласная внутри слова: замОк, зАмок.</p>
   <div class="toolbar">
     <button type="button" id="sample">Пример</button>
     <button type="button" id="clear">Очистить</button>
@@ -141,7 +162,8 @@
   </div>
   <p class="status" id="status"></p>
   <ul class="legend">
-    <li><b>а&#x301;</b> — ударная гласная</li>
+    <li><b>а&#x301;</b> — ударная гласная, <b style="color:#1d4ed8">а</b> — безударная</li>
+    <li><b>—</b> над строкой — ударный слог, <b style="color:#1d4ed8">·</b> — безударный</li>
     <li><b style="text-decoration:underline dotted">пунктир под словом</b> — слова нет в словаре</li>
     <li><b style="text-decoration:underline dotted">пунктир под гласной</b> — ударений несколько, взято то, что ложится в размер</li>
     <li><b style="text-decoration:underline double">двойная черта</b> — ударение поставили вы</li>
@@ -495,7 +517,7 @@
         if (word.type === "user") cls += " user";
         else if (word.unknown || word.type === "alt") cls += " alt";
         html += "<span class=\"" + cls + "\">" + esc(ch) + "&#x301;</span>";
-      } else html += esc(ch);
+      } else html += "<span class=\"u\">" + esc(ch) + "</span>";
       vowel++;
     }
     return html + "</span>";
@@ -518,16 +540,18 @@
   function plain(root) {
     var parts = [];
     function walk(node, isRoot) {
+      if (node.nodeType === 1 && node.classList && node.classList.contains("scheme")) return;
       if (node.nodeType === 3) {
-        parts.push(node.nodeValue.replace(/\u0301/g, ""));
+        parts.push(node.nodeValue.replace(/\u0301/g, "").replace(/\u200b/g, ""));
         return;
       }
       if (node.nodeName === "BR") {
         parts.push("\n");
         return;
       }
-      var block = !isRoot && (node.nodeName === "DIV" || node.nodeName === "P");
-      if (block && parts.length && parts[parts.length - 1] !== "\n") parts.push("\n");
+      var row = node.nodeType === 1 && node.classList && node.classList.contains("row");
+      var block = !isRoot && !row && (node.nodeName === "DIV" || node.nodeName === "P");
+      if ((row || block) && parts.length && parts[parts.length - 1] !== "\n") parts.push("\n");
       for (var i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i], false);
     }
     walk(root, true);
@@ -552,10 +576,11 @@
     var last = null;
     var remain = offset;
     while ((node = walker.nextNode())) {
+      if (node.parentElement && node.parentElement.closest(".scheme")) continue;
       last = node;
       var raw = node.textContent;
       for (var i = 0; i < raw.length; i++) {
-        if (raw.charCodeAt(i) === 0x301) continue;
+        if (raw.charCodeAt(i) === 0x301 || raw.charCodeAt(i) === 0x200b) continue;
         if (remain === 0) return place(node, i);
         remain--;
       }
@@ -593,21 +618,39 @@
     var meter = info && info.meter;
     var html = "";
     var unknown = 0;
-    for (var i = 0; i < lines.length; i++) {
-      if (i) html += "\n";
+    if (value) for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
       var words = parsed[i];
       var choices = choicesFor(flatUnits(words), meter);
+      var scheme = "";
+      var body = "";
       var cursor = 0;
       var last = 0;
+      var schemeAny = false;
       for (var w = 0; w < words.length; w++) {
-        html += esc(line.slice(last, words[w].start));
-        html += paintToken(words[w], choices, cursor);
+        body += esc(line.slice(last, words[w].start));
+        var marks = "";
+        for (var u = 0; u < words[w].units.length; u++) {
+          var unit = words[w].units[u];
+          var choice = choices[cursor + u];
+          for (var v = 0; v < unit.vowels; v++) {
+            var stress = v === choice;
+            marks += "<span class=\"mark " + (stress ? "stress" : "slack") + "\">" + (stress ? "—" : "·") + "</span>";
+          }
+        }
+        if (marks) {
+          if (schemeAny) scheme += "<span class=\"gap\"></span>";
+          scheme += marks;
+          schemeAny = true;
+        }
+        body += paintToken(words[w], choices, cursor);
         words[w].units.forEach(function (unit) { if (unit.unknown) unknown++; });
         cursor += words[w].units.length;
         last = words[w].end;
       }
-      html += esc(line.slice(last));
+      body += esc(line.slice(last));
+      if (!body) body = "&#8203;";
+      html += "<div class=\"row\">" + (schemeAny ? "<div class=\"scheme\" contenteditable=\"false\">" + scheme + "</div>" : "") + body + "</div>";
     }
     text.innerHTML = html;
     showMeter(value.trim() ? info : null);
