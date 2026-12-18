@@ -2,7 +2,7 @@
 
 Редактор стихотворений: во время набора отмечает ударения и показывает стихотворный размер.
 
-Страница: https://nikolaiborisovichp-cpu.github.io/Autoaccent/
+Страница: https://nikolai-borisovich.github.io/Autoaccent/
 
 ## Как пользоваться
 
@@ -27,3 +27,7 @@ Backspace стирает букву, в том числе ударную. Ctrl+B
 - Полные формы словаря Зализняка из проекта [nlp-rus-zaliz](https://github.com/jurta/nlp-rus-zaliz).
 
 Новые и просторечные слова подчёркиваются пунктиром, пока гласная не помечена заглавной.
+
+## Лицензии словаря
+
+См. `THIRD_PARTY_NOTICES.md`. Словарь ударений собран из OpenRussian.org (CC BY-SA 4.0) и форм проекта nlp-rus-zaliz (GPL-3.0). Поэтому репозиторий нельзя объявить лицензией MIT.
