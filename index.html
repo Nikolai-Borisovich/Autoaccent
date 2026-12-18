@@ -3,95 +3,109 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Редактор с ударениями</title>
+<title>Стихоплет</title>
 <style>
   :root {
     color-scheme: light;
-    --bg: #f6f3ee;
-    --paper: #fffdf9;
-    --ink: #1c1917;
-    --muted: #78716c;
-    --line: #e7e0d6;
-    --red: #d11414;
-    --blue: #1d4ed8;
-    --accent: #9a3412;
+    --ink: #121212;
+    --muted: #5a5a5a;
+    --red: #ff2d2d;
+    --blue: #2457ff;
+    --sun: #ffe500;
+    --hot: #ff4d1c;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     min-height: 100vh;
-    background: var(--bg);
     color: var(--ink);
+    background:
+      linear-gradient(180deg, #ffe500 0 7.5rem, #fff 22rem);
     font: 16px/1.5 "Liberation Sans", "Segoe UI", sans-serif;
   }
   main {
-    max-width: 820px;
+    max-width: 760px;
     margin: 0 auto;
-    padding: 1.5rem 1rem 2.5rem;
+    padding: 2.4rem 1.25rem 3rem;
   }
   h1 {
-    margin: 0 0 0.35rem;
-    font-size: 1.55rem;
-    font-weight: 650;
+    display: inline-block;
+    margin: 0;
+    padding: 0.02em 0.12em 0.06em;
+    background: #fff;
+    border-radius: 0.12em;
+    font-size: clamp(2.4rem, 6vw, 3.4rem);
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 0.95;
   }
   .lead {
-    margin: 0 0 1rem;
-    color: var(--muted);
+    max-width: 38rem;
+    margin: 0.85rem 0 1.35rem;
+    color: var(--ink);
   }
   .meter {
     margin: 0;
-    padding: 0.85rem 1.1rem 0.7rem;
-    border-bottom: 1px solid var(--line);
-    font-size: 1.2rem;
-    font-weight: 650;
-    line-height: 1.35;
+    padding: 1.15rem 1.25rem 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+    color: var(--hot);
   }
+  .meter:empty { display: none; }
   .meter .soft {
-    font-weight: 400;
+    font-weight: 500;
     color: var(--muted);
   }
   .toolbar {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
+    gap: 0.45rem;
+    margin-bottom: 0.9rem;
   }
   button {
-    border: 1px solid var(--line);
-    background: var(--paper);
-    color: var(--ink);
-    border-radius: 8px;
-    padding: 0.4rem 0.75rem;
+    border: 0;
+    background: var(--ink);
+    color: #fff;
+    border-radius: 999px;
+    padding: 0.48rem 0.95rem;
     font: inherit;
+    font-weight: 700;
     cursor: pointer;
   }
-  button:hover { border-color: #d6d3d1; }
+  button:hover { background: var(--hot); }
+  #clear {
+    background: transparent;
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+  }
+  #clear:hover { color: #fff; box-shadow: none; }
   .editor {
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--paper);
+    border-radius: 1.35rem;
+    background: #fff;
+    box-shadow: 0 16px 40px rgba(18, 18, 18, 0.08);
     overflow: hidden;
   }
-  .editor:focus-within { border-color: #fdba74; }
   #text {
     min-height: min(48vh, 440px);
     max-height: min(62vh, 560px);
     overflow-y: auto;
     margin: 0;
-    padding: 0.95rem 1.1rem 1.1rem;
+    padding: 0.7rem 1.25rem 1.25rem;
     border: 0;
     background: transparent;
     color: var(--ink);
-    font: 1.2rem/1.9 "Liberation Serif", "Times New Roman", serif;
+    font: 1.22rem/1.85 "Liberation Sans", "Segoe UI", sans-serif;
     white-space: pre-wrap;
     overflow-wrap: break-word;
     word-break: break-word;
     outline: none;
-    caret-color: var(--ink);
+    caret-color: var(--hot);
   }
   #text:empty:before {
     content: attr(data-placeholder);
-    color: #a8a29e;
+    color: #b0b0b0;
   }
   .v {
     color: var(--red);
@@ -151,24 +165,26 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem 1rem;
-    margin: 0.7rem 0 0;
+    margin: 0.75rem 0 0;
     color: var(--muted);
-    font-size: 0.92rem;
+    font-size: 0.9rem;
   }
   .legend {
-    margin: 1rem 0 0;
-    padding-left: 1.15rem;
+    margin: 1.4rem 0 0;
+    padding: 0;
+    list-style: none;
     color: var(--muted);
-    font-size: 0.92rem;
+    font-size: 0.9rem;
   }
-  .legend li { margin: 0.25rem 0; }
-  .legend b { color: var(--red); font-weight: 400; }
-  .source { margin: 0.8rem 0 0; color: var(--muted); font-size: 0.85rem; }
+  .legend li { margin: 0.28rem 0; }
+  .legend b { color: var(--red); font-weight: 650; }
+  .source { margin: 1.1rem 0 0; color: #8a8a8a; font-size: 0.82rem; }
+  .source a { color: var(--ink); }
 </style>
 </head>
 <body>
 <main>
-  <h1>Редактор с ударениями</h1>
+  <h1>Стихоплет</h1>
   <p class="lead">Размер показывается над текстом. Красным отмечается ударная гласная, синим — безударная. Над строкой схема слогов: палочка — ударный, тире — безударный. Своё ударение — заглавная гласная внутри слова: замОк, зАмок.</p>
   <div class="toolbar">
     <button type="button" id="sample">Пример</button>
@@ -180,8 +196,8 @@
   </div>
   <p class="status" id="status"></p>
   <ul class="legend">
-    <li><b>а&#x301;</b> — ударная гласная, <b style="color:#1d4ed8">а</b> — безударная</li>
-    <li><b style="color:#d11414">|</b> над строкой — ударный слог, <b style="color:#1d4ed8">—</b> — безударный</li>
+    <li><b>а&#x301;</b> — ударная гласная, <b style="color:var(--blue)">а</b> — безударная</li>
+    <li><b>|</b> над строкой — ударный слог, <b style="color:var(--blue)">—</b> — безударный</li>
     <li><b style="text-decoration:underline dotted">пунктир под словом</b> — слова нет в словаре</li>
     <li><b style="text-decoration:underline dotted">пунктир под гласной</b> — ударений несколько, взято то, что ложится в размер</li>
     <li><b style="text-decoration:underline double">двойная черта</b> — ударение поставили вы</li>
