@@ -99,24 +99,42 @@
   }
   .u { color: var(--blue); }
   .scheme {
-    display: block;
-    margin: 0.55rem 0 0.02rem;
-    color: var(--muted);
-    font-size: 0.95rem;
-    line-height: 1;
-    letter-spacing: 0.04em;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.28rem;
+    height: 0.85rem;
+    margin: 0.7rem 0 0.12rem;
     user-select: none;
     pointer-events: none;
   }
   .row:first-child .scheme { margin-top: 0; }
   .mark {
-    display: inline-block;
-    min-width: 0.72em;
-    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 0.85rem;
+    height: 0.85rem;
+    font-size: 0;
+    line-height: 0;
   }
-  .mark.stress { color: var(--red); }
-  .mark.slack { color: var(--blue); }
-  .gap { display: inline-block; width: 0.7em; }
+  .mark::after {
+    content: "";
+    display: block;
+    background: var(--blue);
+  }
+  .mark.slack::after {
+    width: 0.34rem;
+    height: 0.34rem;
+    border-radius: 50%;
+  }
+  .mark.stress::after {
+    width: 0.78rem;
+    height: 0.16rem;
+    border-radius: 999px;
+    background: var(--red);
+  }
+  .gap { width: 0.45rem; height: 0.85rem; }
   .word.unknown {
     text-decoration: underline dotted var(--muted);
     text-underline-offset: 0.22em;
